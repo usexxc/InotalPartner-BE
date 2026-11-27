@@ -11,6 +11,7 @@ type HomeCTA struct {
 	Title        string    `gorm:"type:text;not null"                       json:"title"`
 	ButtonText   string    `gorm:"type:varchar(100);not null"               json:"button_text"`
 	ButtonURL    string    `gorm:"type:varchar(255);not null"               json:"button_url"`
+	LogoURL      string    `gorm:"type:varchar(500);default:null"           json:"logo_url"`
 	IsActive     bool      `gorm:"default:true;not null"                    json:"is_active"`
 	CreatedAt    time.Time `                                                json:"created_at"`
 	UpdatedAt    time.Time `                                                json:"updated_at"`

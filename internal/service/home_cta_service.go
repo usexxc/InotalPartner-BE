@@ -3,6 +3,7 @@ package service
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"unicode/utf8"
 
@@ -19,19 +20,21 @@ var (
 // ─── DTOs ─────────────────────────────────────────────────────────────────────
 
 type CreateHomeCTARequest struct {
-	SectionLabel string `json:"section_label"`
-	Title        string `json:"title"`
-	ButtonText   string `json:"button_text"`
-	ButtonURL    string `json:"button_url"`
-	IsActive     *bool  `json:"is_active"`
+	SectionLabel string  `json:"section_label"`
+	Title        string  `json:"title"`
+	ButtonText   string  `json:"button_text"`
+	ButtonURL    string  `json:"button_url"`
+	LogoURL      *string `json:"logo_url"`
+	IsActive     *bool   `json:"is_active"`
 }
 
 type UpdateHomeCTARequest struct {
-	SectionLabel string `json:"section_label"`
-	Title        string `json:"title"`
-	ButtonText   string `json:"button_text"`
-	ButtonURL    string `json:"button_url"`
-	IsActive     *bool  `json:"is_active"`
+	SectionLabel string  `json:"section_label"`
+	Title        string  `json:"title"`
+	ButtonText   string  `json:"button_text"`
+	ButtonURL    string  `json:"button_url"`
+	LogoURL      *string `json:"logo_url"`
+	IsActive     *bool   `json:"is_active"`
 }
 
 // ─── Service ──────────────────────────────────────────────────────────────────
@@ -85,6 +88,7 @@ func (s *HomeCTAService) GetActivePublic() (*model.HomeCTA, error) {
 			Title:        "Mari Bergabung dan Bergerak Bersama INOTAL.",
 			ButtonText:   "Hubungi Kami",
 			ButtonURL:    "/kontak",
+			LogoURL:      "",
 			IsActive:     true,
 		}, nil
 	}
@@ -122,6 +126,20 @@ func (s *HomeCTAService) Create(req CreateHomeCTARequest) (*model.HomeCTA, error
 		return nil, newValidationError("button_url maksimal 255 karakter")
 	}
 
+	logoURL := ""
+	if req.LogoURL != nil {
+		trimmedLogo := strings.TrimSpace(*req.LogoURL)
+		if trimmedLogo != "" {
+			if utf8.RuneCountInString(trimmedLogo) > 500 {
+				return nil, newValidationError("logo_url maksimal 500 karakter")
+			}
+			if !s.isValidLogoURL(trimmedLogo) {
+				return nil, newValidationError("logo_url harus berupa URL http/https atau path /uploads/ yang valid")
+			}
+			logoURL = trimmedLogo
+		}
+	}
+
 	isActive := true
 	if req.IsActive != nil {
 		isActive = *req.IsActive
@@ -132,6 +150,7 @@ func (s *HomeCTAService) Create(req CreateHomeCTARequest) (*model.HomeCTA, error
 		Title:        title,
 		ButtonText:   buttonText,
 		ButtonURL:    buttonURL,
+		LogoURL:      logoURL,
 		IsActive:     isActive,
 	}
 
@@ -184,6 +203,21 @@ func (s *HomeCTAService) Update(id uint, req UpdateHomeCTARequest) (*model.HomeC
 		return nil, newValidationError("button_url maksimal 255 karakter")
 	}
 
+	if req.LogoURL != nil {
+		trimmedLogo := strings.TrimSpace(*req.LogoURL)
+		if trimmedLogo != "" {
+			if utf8.RuneCountInString(trimmedLogo) > 500 {
+				return nil, newValidationError("logo_url maksimal 500 karakter")
+			}
+			if !s.isValidLogoURL(trimmedLogo) {
+				return nil, newValidationError("logo_url harus berupa URL http/https atau path /uploads/ yang valid")
+			}
+			cta.LogoURL = trimmedLogo
+		} else {
+			cta.LogoURL = ""
+		}
+	}
+
 	if req.IsActive != nil {
 		cta.IsActive = *req.IsActive
 	}
@@ -197,6 +231,40 @@ func (s *HomeCTAService) Update(id uint, req UpdateHomeCTARequest) (*model.HomeC
 		return nil, fmt.Errorf("gagal memperbarui cta: %w", err)
 	}
 	return cta, nil
+}
+
+// isValidLogoURL memeriksa apakah logo URL valid (path /uploads/... atau URL http/https)
+func (s *HomeCTAService) isValidLogoURL(raw string) bool {
+	if safeUploadLogoRegex.MatchString(raw) {
+		return true
+	}
+	return s.isValidWebsiteURL(raw)
+}
+
+// isValidWebsiteURL memeriksa URL eksternal http/https
+func (s *HomeCTAService) isValidWebsiteURL(raw string) bool {
+	if strings.ContainsAny(raw, " \t\r\n\\") {
+		return false
+	}
+	lower := strings.ToLower(raw)
+	if strings.HasPrefix(lower, "javascript:") || strings.HasPrefix(lower, "data:") || strings.HasPrefix(lower, "file:") {
+		return false
+	}
+
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	if parsed.Scheme != "http" && parsed.Scheme != "https" {
+		return false
+	}
+	if parsed.Hostname() == "" {
+		return false
+	}
+	if parsed.User != nil {
+		return false
+	}
+	return true
 }
 
 // Delete menghapus data CTA berdasarkan ID.

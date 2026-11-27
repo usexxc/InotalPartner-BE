@@ -26,8 +26,10 @@ func main() {
 	}
 
 	userRepo := repository.NewUserRepository(database.DB)
+	companyRepo := repository.NewCompanyRepository(database.DB)
 	authSvc := service.NewAuthService(userRepo, roleRepo)
 	userSvc := service.NewUserService(userRepo, roleRepo)
+	companySvc := service.NewCompanyService(companyRepo)
 	roleSvc := service.NewRoleService(roleRepo)
 
 	categoryRepo := repository.NewCategoryRepository(database.DB)
@@ -110,6 +112,27 @@ func main() {
 		aboutIntroPointRepo,
 	)
 
+	partnerRepo := repository.NewPartnerRepository(database.DB)
+	partnerSvc := service.NewPartnerService(partnerRepo)
+
+	aboutEmpoweringRepo := repository.NewAboutEmpoweringRepository(database.DB)
+	aboutEmpoweringSvc := service.NewAboutEmpoweringService(aboutEmpoweringRepo)
+
+	aboutCardRepo := repository.NewAboutCardRepository(database.DB)
+	aboutCardSvc := service.NewAboutCardService(aboutCardRepo)
+
+	contactRepo := repository.NewContactMessageRepository(database.DB)
+	contactSvc := service.NewContactMessageService(contactRepo)
+
+	notificationRepo := repository.NewNotificationRepository(database.DB)
+	notificationSvc := service.NewNotificationService(notificationRepo, userRepo)
+
+	companyCollabRepo := repository.NewCompanyCollaborationRepository(database.DB)
+	companyCollabSvc := service.NewCompanyCollaborationService(companyCollabRepo, notificationSvc, userRepo)
+
+	companyProjectRepo := repository.NewCompanyProjectRepository(database.DB)
+	companyProjectSvc := service.NewCompanyProjectService(companyProjectRepo, notificationSvc, userRepo)
+
 	// 4. Setup Gin
 	if config.App.AppEnv == "production" {
 		gin.SetMode(gin.ReleaseMode)
@@ -121,6 +144,7 @@ func main() {
 		r,
 		authSvc,
 		userSvc,
+		companySvc,
 		roleSvc,
 		categorySvc,
 		tagSvc,
@@ -145,6 +169,13 @@ func main() {
 		aboutIntroPointSvc,
 		homepageServicesDocSvc,
 		aboutIntroDocSvc,
+		partnerSvc,
+		aboutEmpoweringSvc,
+		aboutCardSvc,
+		contactSvc,
+		companyCollabSvc,
+		companyProjectSvc,
+		notificationSvc,
 	)
 
 	// 6. Jalankan server

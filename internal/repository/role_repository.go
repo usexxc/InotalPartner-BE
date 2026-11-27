@@ -72,12 +72,13 @@ func (r *RoleRepository) HasUsers(roleID uint) (bool, error) {
 	return count > 0, err
 }
 
-// SeedDefaultRoles memastikan 4 role bawaan (super_admin, admin, operator, guest) ada di DB
+// SeedDefaultRoles memastikan 5 role bawaan (super_admin, admin, operator, company, guest) ada di DB
 func (r *RoleRepository) SeedDefaultRoles() error {
 	defaultRoles := []model.Role{
 		{Name: "super_admin", DisplayName: "Super Admin", IsSystem: true},
 		{Name: "admin", DisplayName: "Admin", IsSystem: true},
 		{Name: "operator", DisplayName: "Operator", IsSystem: true},
+		{Name: "company", DisplayName: "Company", IsSystem: true},
 		{Name: "guest", DisplayName: "Guest", IsSystem: true},
 	}
 

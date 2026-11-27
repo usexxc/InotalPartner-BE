@@ -30,6 +30,7 @@ func Connect() {
 	if err := db.AutoMigrate(
 		&model.Role{},
 		&model.User{},
+		&model.Company{},
 		&model.Category{},
 		&model.Tag{},
 		&model.Article{},
@@ -53,6 +54,14 @@ func Connect() {
 		&model.AboutIntroSetting{},
 		&model.AboutIntroMetric{},
 		&model.AboutIntroPoint{},
+		&model.Partner{},
+		&model.AboutEmpowering{},
+		&model.AboutCard{},
+		&model.Notification{},
+		&model.PushSubscription{},
+		&model.ContactMessage{},
+		&model.CompanyCollaboration{},
+		&model.CompanyProject{},
 	); err != nil {
 		log.Fatalf("[database] AutoMigrate failed: %v", err)
 	}
