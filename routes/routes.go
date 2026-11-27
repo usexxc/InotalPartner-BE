@@ -156,10 +156,11 @@ func Setup(
 		// ── Companies ───────────────────────────────────────────────────────
 		companies := api.Group("/companies")
 		companies.Use(middleware.AuthMiddleware(authSvc))
-		companies.Use(middleware.RequireRole("company", "guest"))
 		{
-			companies.GET("/me", companyProfileHandler.GetMyCompany)
-			companies.PUT("/me", companyProfileHandler.UpsertMyCompany)
+			// Dashboard admin memakai daftar perusahaan nyata (kartu Collaborating Companies).
+			companies.GET("", middleware.RequireRole("admin", "super_admin"), companyProfileHandler.ListCompanies)
+			companies.GET("/me", middleware.RequireRole("company", "guest"), companyProfileHandler.GetMyCompany)
+			companies.PUT("/me", middleware.RequireRole("company", "guest"), companyProfileHandler.UpsertMyCompany)
 		}
 
 		// ── Company Opportunities (Collaboration) ───────────────────────────

@@ -3,6 +3,7 @@ package service
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"inotal-be/internal/model"
 	"inotal-be/internal/repository"
@@ -80,3 +81,44 @@ func (s *CompanyService) UpsertByUserID(userID uint, req UpsertCompanyRequest) (
 	return company, nil
 }
 
+// CompanySummary adalah bentuk data kartu "Collaborating Companies" di dashboard.
+// Tidak ada field karangan: nama, email, dan tanggal daftar berasal dari profil
+// perusahaan, sedangkan jumlah proyek/kolaborasi hanya menghitung pengajuan yang
+// sudah disubmit (status selain draft).
+type CompanySummary struct {
+	ID                 uint   `json:"id"`
+	CompanyName        string `json:"company_name"`
+	Email              string `json:"email"`
+	LogoURL            string `json:"logo_url"`
+	CreatedAt          string `json:"created_at"`
+	ProjectCount       int64  `json:"project_count"`
+	CollaborationCount int64  `json:"collaboration_count"`
+	Status             string `json:"status"`
+}
+
+// ListWithActivity mengembalikan ringkasan seluruh perusahaan terdaftar.
+func (s *CompanyService) ListWithActivity() ([]CompanySummary, error) {
+	activity, err := s.companyRepo.ListWithActivity()
+	if err != nil {
+		return nil, fmt.Errorf("database error: %w", err)
+	}
+
+	summaries := make([]CompanySummary, 0, len(activity))
+	for _, item := range activity {
+		status := "on-hold"
+		if item.ProjectCount+item.CollaborationCount > 0 {
+			status = "active"
+		}
+		summaries = append(summaries, CompanySummary{
+			ID:                 item.Company.ID,
+			CompanyName:        item.Company.CompanyName,
+			Email:              item.Company.Email,
+			LogoURL:            item.Company.LogoURL,
+			CreatedAt:          item.Company.CreatedAt.Format(time.RFC3339),
+			ProjectCount:       item.ProjectCount,
+			CollaborationCount: item.CollaborationCount,
+			Status:             status,
+		})
+	}
+	return summaries, nil
+}

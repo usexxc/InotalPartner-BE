@@ -97,3 +97,22 @@ func (h *CompanyProfileHandler) UpsertMyCompany(c *gin.Context) {
 	})
 }
 
+// ListCompanies — GET /api/companies (admin & super_admin)
+// Sumber kartu "Collaborating Companies" di dashboard: profil perusahaan nyata
+// beserta jumlah proyek/kolaborasi yang sudah disubmit.
+func (h *CompanyProfileHandler) ListCompanies(c *gin.Context) {
+	companies, err := h.companySvc.ListWithActivity()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"success": false,
+			"message": "Gagal mengambil daftar perusahaan",
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": "Berhasil mengambil daftar perusahaan",
+		"data":    companies,
+	})
+}
