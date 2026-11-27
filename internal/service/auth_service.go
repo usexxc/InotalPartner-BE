@@ -38,13 +38,14 @@ type AuthResponse struct {
 }
 
 type PublicUser struct {
-	ID        uint   `json:"id"`
-	FullName  string `json:"full_name"`
-	Email     string `json:"email"`
-	Company   string `json:"company"`
-	AvatarURL string `json:"avatar_url"`
-	Role      string `json:"role"`
-	Provider  string `json:"provider"`
+	ID          uint   `json:"id"`
+	FullName    string `json:"full_name"`
+	Email       string `json:"email"`
+	Company     string `json:"company"`
+	PhoneNumber string `json:"phone_number"`
+	AvatarURL   string `json:"avatar_url"`
+	Role        string `json:"role"`
+	Provider    string `json:"provider"`
 }
 
 // JWT Claims
@@ -147,7 +148,7 @@ func (s *AuthService) Setup(req SetupRequest) (*AuthResponse, error) {
 	}, nil
 }
 
-// Register — Setiap user baru dari public register otomatis menjadi guest
+// Register — Setiap user baru dari public register otomatis menjadi company
 
 func (s *AuthService) Register(req RegisterRequest) (*AuthResponse, error) {
 	// Cek duplikat email
@@ -159,13 +160,13 @@ func (s *AuthService) Register(req RegisterRequest) (*AuthResponse, error) {
 		return nil, errors.New("email sudah terdaftar")
 	}
 
-	// Ambil role guest dari DB
-	guestRole, err := s.roleRepo.FindByName("guest")
+	// Ambil role company dari DB
+	companyRole, err := s.roleRepo.FindByName("company")
 	if err != nil {
-		return nil, fmt.Errorf("failed to find guest role: %w", err)
+		return nil, fmt.Errorf("failed to find company role: %w", err)
 	}
-	if guestRole == nil {
-		return nil, errors.New("role guest tidak ditemukan di database")
+	if companyRole == nil {
+		return nil, errors.New("role company tidak ditemukan di database")
 	}
 
 	// Hash password
@@ -181,9 +182,9 @@ func (s *AuthService) Register(req RegisterRequest) (*AuthResponse, error) {
 		Email:        req.Email,
 		Provider:     model.ProviderLocal,
 		PasswordHash: &hashStr,
-		RoleID:       guestRole.ID,
-		Role:         *guestRole,
-		LegacyRole:   guestRole.Name,
+		RoleID:       companyRole.ID,
+		Role:         *companyRole,
+		LegacyRole:   companyRole.Name,
 		IsVerified:   false,
 	}
 
@@ -220,6 +221,26 @@ func (s *AuthService) Login(req LoginRequest) (*AuthResponse, error) {
 
 	if err := bcrypt.CompareHashAndPassword([]byte(*user.PasswordHash), []byte(req.Password)); err != nil {
 		return nil, errors.New("email atau password salah")
+	}
+
+	// Pastikan relasi Role termuat atau disinkronkan dari LegacyRole / roleRepo
+	if user.Role.Name == "" {
+		if user.RoleID != 0 {
+			role, _ := s.roleRepo.FindByID(user.RoleID)
+			if role != nil {
+				user.Role = *role
+				user.RoleID = role.ID
+			}
+		}
+		if user.Role.Name == "" && user.LegacyRole != "" {
+			role, _ := s.roleRepo.FindByName(user.LegacyRole)
+			if role != nil {
+				user.Role = *role
+				user.RoleID = role.ID
+			} else {
+				user.Role.Name = user.LegacyRole
+			}
+		}
 	}
 
 	// Update last login
@@ -284,9 +305,9 @@ func (s *AuthService) GoogleCallback(ctx context.Context, code string) (*AuthRes
 			}
 			user = byEmail
 		} else {
-			guestRole, err := s.roleRepo.FindByName("guest")
-			if err != nil || guestRole == nil {
-				return nil, errors.New("failed to find guest role")
+			companyRole, err := s.roleRepo.FindByName("company")
+			if err != nil || companyRole == nil {
+				return nil, errors.New("failed to find company role")
 			}
 
 			user = &model.User{
@@ -295,9 +316,9 @@ func (s *AuthService) GoogleCallback(ctx context.Context, code string) (*AuthRes
 				GoogleID:   userInfo.Id,
 				Provider:   model.ProviderGoogle,
 				AvatarURL:  userInfo.Picture,
-				RoleID:     guestRole.ID,
-				Role:       *guestRole,
-				LegacyRole: guestRole.Name,
+				RoleID:     companyRole.ID,
+				Role:       *companyRole,
+				LegacyRole: companyRole.Name,
 				IsVerified: true,
 			}
 			if err := s.userRepo.Create(user); err != nil {
@@ -333,6 +354,9 @@ func (s *AuthService) generateJWT(user *model.User) (string, error) {
 		if role != nil {
 			roleName = role.Name
 		}
+	}
+	if roleName == "" && user.LegacyRole != "" {
+		roleName = user.LegacyRole
 	}
 
 	claims := JWTClaims{
@@ -372,13 +396,17 @@ func (s *AuthService) ValidateJWT(tokenStr string) (*JWTClaims, error) {
 
 func toPublicUser(u *model.User) PublicUser {
 	roleName := u.Role.Name
+	if roleName == "" && u.LegacyRole != "" {
+		roleName = u.LegacyRole
+	}
 	return PublicUser{
-		ID:        u.ID,
-		FullName:  u.FullName,
-		Email:     u.Email,
-		Company:   u.Company,
-		AvatarURL: u.AvatarURL,
-		Role:      roleName,
-		Provider:  string(u.Provider),
+		ID:          u.ID,
+		FullName:    u.FullName,
+		Email:       u.Email,
+		Company:     u.Company,
+		PhoneNumber: u.PhoneNumber,
+		AvatarURL:   u.AvatarURL,
+		Role:        roleName,
+		Provider:    string(u.Provider),
 	}
 }

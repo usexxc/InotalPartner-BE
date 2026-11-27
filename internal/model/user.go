@@ -31,8 +31,9 @@ type User struct {
 	PasswordHash *string `gorm:"type:varchar(255)"                  json:"-"`
 
 	// Profil
-	AvatarURL string `gorm:"type:text"                          json:"avatar_url"`
-	Company   string `gorm:"type:varchar(200)"                  json:"company"`
+	AvatarURL   string `gorm:"type:text"                          json:"avatar_url"`
+	PhoneNumber string `gorm:"type:varchar(50);default:''"        json:"phone_number"`
+	Company     string `gorm:"type:varchar(200)"                  json:"company"`
 
 	// Role (FK ke roles.id)
 	RoleID uint `gorm:"not null"                              json:"role_id"`

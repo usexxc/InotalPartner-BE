@@ -14,14 +14,12 @@ func Setup(
 	r *gin.Engine,
 	authSvc *service.AuthService,
 	userSvc *service.UserService,
+	companySvc *service.CompanyService,
 	roleSvc *service.RoleService,
 	categorySvc *service.CategoryService,
 	tagSvc *service.TagService,
 	articleSvc *service.ArticleService,
 	bannerSvc *service.HomepageBannerService,
-	contactSvc *service.ContactService,
-	empoweringSvc *service.AboutEmpoweringService,
-	aboutCardSvc *service.AboutCardService,
 	testimonialSvc *service.TestimonialService,
 	aboutSettingSvc *service.AboutPageSettingService,
 	teamMemberSvc *service.TeamMemberService,
@@ -31,6 +29,23 @@ func Setup(
 	aboutVideoHighlightSvc *service.AboutVideoHighlightService,
 	aboutStatisticSvc *service.AboutStatisticService,
 	pageBannerSvc *service.PageBannerService,
+	homepageReasonSvc *service.HomepageReasonService,
+	homeCTASvc *service.HomeCTAService,
+	partnershipSettingSvc *service.PartnershipSettingService,
+	partnershipImageSvc *service.PartnershipImageService,
+	partnershipServiceSvc *service.PartnershipServiceService,
+	aboutIntroSettingSvc *service.AboutIntroSettingService,
+	aboutIntroMetricSvc *service.AboutIntroMetricService,
+	aboutIntroPointSvc *service.AboutIntroPointService,
+	homepageServicesDocSvc *service.HomepageServicesUpsertService,
+	aboutIntroDocSvc *service.AboutIntroUpsertService,
+	partnerSvc *service.PartnerService,
+	aboutEmpoweringSvc *service.AboutEmpoweringService,
+	aboutCardSvc *service.AboutCardService,
+	contactSvc *service.ContactMessageService,
+	companyCollabSvc *service.CompanyCollaborationService,
+	companyProjectSvc *service.CompanyProjectService,
+	notificationSvc *service.NotificationService,
 ) {
 	// CORS
 	r.Use(cors.New(cors.Config{
@@ -52,14 +67,13 @@ func Setup(
 	// Handlers
 	authHandler := handler.NewAuthHandler(authSvc)
 	userHandler := handler.NewUserHandler(userSvc)
+	profileHandler := handler.NewProfileHandler(userSvc)
+	companyProfileHandler := handler.NewCompanyProfileHandler(companySvc)
 	roleHandler := handler.NewRoleHandler(roleSvc)
 	categoryHandler := handler.NewCategoryHandler(categorySvc)
 	tagHandler := handler.NewTagHandler(tagSvc)
 	articleHandler := handler.NewArticleHandler(articleSvc)
 	bannerHandler := handler.NewHomepageBannerHandler(bannerSvc)
-	contactHandler := handler.NewContactHandler(contactSvc)
-	empoweringHandler := handler.NewAboutEmpoweringHandler(empoweringSvc)
-	aboutCardHandler := handler.NewAboutCardHandler(aboutCardSvc)
 	testimonialHandler := handler.NewTestimonialHandler(testimonialSvc)
 	aboutHandler := handler.NewAboutHandler(aboutSettingSvc, teamMemberSvc)
 	aboutVideoHandler := handler.NewAboutVideoHandler(aboutVideoSvc)
@@ -68,6 +82,20 @@ func Setup(
 	aboutVideoHighlightHandler := handler.NewAboutVideoHighlightHandler(aboutVideoHighlightSvc)
 	aboutStatisticHandler := handler.NewAboutStatisticHandler(aboutStatisticSvc)
 	pageBannerHandler := handler.NewPageBannerHandler(pageBannerSvc)
+	homepageReasonHandler := handler.NewHomepageReasonHandler(homepageReasonSvc)
+	homeCTAHandler := handler.NewHomeCTAHandler(homeCTASvc)
+	partnershipSettingHandler := handler.NewPartnershipSettingHandler(partnershipSettingSvc)
+	partnershipImageHandler := handler.NewPartnershipImageHandler(partnershipImageSvc)
+	partnershipServiceHandler := handler.NewPartnershipServiceHandler(partnershipServiceSvc)
+	aboutIntroSettingHandler := handler.NewAboutIntroSettingHandler(aboutIntroSettingSvc)
+	aboutIntroMetricHandler := handler.NewAboutIntroMetricHandler(aboutIntroMetricSvc)
+	aboutIntroPointHandler := handler.NewAboutIntroPointHandler(aboutIntroPointSvc)
+	homepageServicesDocHandler := handler.NewHomepageServicesDocumentHandler(homepageServicesDocSvc)
+	aboutIntroDocHandler := handler.NewAboutIntroDocumentHandler(aboutIntroDocSvc)
+	partnerHandler := handler.NewPartnerHandler(partnerSvc)
+	aboutEmpoweringHandler := handler.NewAboutEmpoweringHandler(aboutEmpoweringSvc)
+	aboutCardHandler := handler.NewAboutCardHandler(aboutCardSvc)
+	contactMessageHandler := handler.NewContactMessageHandler(contactSvc)
 
 	// API v1
 	api := r.Group("/api")
@@ -76,7 +104,7 @@ func Setup(
 		// ── Uploads ─────────────────────────────────────────────────────────
 		uploads := api.Group("/uploads")
 		uploads.Use(middleware.AuthMiddleware(authSvc))
-		uploads.Use(middleware.RequireRole("operator", "admin", "super_admin"))
+		uploads.Use(middleware.RequireRole("operator", "admin", "super_admin", "company", "guest"))
 		{
 			uploads.POST("/image", handler.UploadImage) // POST /api/uploads/image
 		}
@@ -103,6 +131,10 @@ func Setup(
 		users := api.Group("/users")
 		users.Use(middleware.AuthMiddleware(authSvc))
 		{
+			// Self-service profil pengguna yang sedang login
+			users.GET("/me", profileHandler.GetMe)
+			users.PATCH("/me", profileHandler.UpdateMe)
+
 			// Ganti password sendiri — semua role yang sudah login
 			users.PATCH("/me/password", userHandler.ChangePassword)
 
@@ -118,6 +150,57 @@ func Setup(
 
 				// Reset password user lain
 				adminRoutes.PATCH("/:id/password", userHandler.AdminResetPassword) // PATCH /api/users/:id/password
+			}
+		}
+
+		// ── Companies ───────────────────────────────────────────────────────
+		companies := api.Group("/companies")
+		companies.Use(middleware.AuthMiddleware(authSvc))
+		companies.Use(middleware.RequireRole("company", "guest"))
+		{
+			companies.GET("/me", companyProfileHandler.GetMyCompany)
+			companies.PUT("/me", companyProfileHandler.UpsertMyCompany)
+		}
+
+		// ── Company Opportunities (Collaboration) ───────────────────────────
+		companyCollabHandler := handler.NewCompanyCollaborationHandler(companyCollabSvc)
+		companyCollab := api.Group("/company/collaborations")
+		companyCollab.Use(middleware.AuthMiddleware(authSvc))
+		companyCollab.Use(middleware.RequireRole("company"))
+		{
+			companyCollab.POST("", companyCollabHandler.Create)
+			companyCollab.GET("", companyCollabHandler.GetAll)
+			companyCollab.GET("/:id", companyCollabHandler.GetByID)
+			companyCollab.PUT("/:id", companyCollabHandler.Update)
+			companyCollab.DELETE("/:id", companyCollabHandler.Delete)
+			companyCollab.PATCH("/:id/submit", companyCollabHandler.Submit)
+		}
+
+		// ── Company Opportunities (Project) ─────────────────────────────────
+		companyProjectHandler := handler.NewCompanyProjectHandler(companyProjectSvc)
+		companyProject := api.Group("/company/projects")
+		companyProject.Use(middleware.AuthMiddleware(authSvc))
+		companyProject.Use(middleware.RequireRole("company"))
+		{
+			companyProject.POST("", companyProjectHandler.Create)
+			companyProject.GET("", companyProjectHandler.GetAll)
+			companyProject.GET("/:id", companyProjectHandler.GetByID)
+			companyProject.PUT("/:id", companyProjectHandler.Update)
+			companyProject.DELETE("/:id", companyProjectHandler.Delete)
+			companyProject.PATCH("/:id/submit", companyProjectHandler.Submit)
+		}
+
+		// ── Notifications ────────────────────────────────────────────────────
+		if notificationSvc != nil {
+			notifHandler := handler.NewNotificationHandler(notificationSvc)
+			notifications := api.Group("/notifications")
+			notifications.Use(middleware.AuthMiddleware(authSvc))
+			{
+				notifications.GET("", notifHandler.GetMyNotifications)
+				notifications.GET("/unread-count", notifHandler.GetMyUnreadCount)
+				notifications.GET("/stream", notifHandler.Stream)
+				notifications.PATCH("/:id/read", notifHandler.MarkAsRead)
+				notifications.PATCH("/read-all", notifHandler.MarkAllAsRead)
 			}
 		}
 
@@ -205,43 +288,83 @@ func Setup(
 			homepage.DELETE("/:id", bannerHandler.DeleteBanner)  // DELETE /api/homepage/banners/:id (only Admin)
 		}
 
-		// ── Contacts (Pesan dari form publik "Tinggalkan Pesan") ─────────────
-		contacts := api.Group("/contacts")
+		// ── Homepage Partners Management (Kemitraan) (Admin & Super Admin) ────
+		homepagePartners := api.Group("/homepage/partners")
+		homepagePartners.Use(middleware.AuthMiddleware(authSvc))
+		homepagePartners.Use(middleware.AdminOrAbove())
 		{
-			// Publik — dipakai form di halaman Hubungi Kami (tanpa login)
-			contacts.POST("", contactHandler.SubmitContact) // POST /api/contacts
-
-			// Dashboard — kotak masuk pesan (operator ke atas)
-			inbox := contacts.Group("")
-			inbox.Use(middleware.AuthMiddleware(authSvc))
-			inbox.Use(middleware.RequireRole("operator", "admin", "super_admin"))
-			{
-				inbox.GET("", contactHandler.GetContacts)                // GET    /api/contacts (pesan terbaru di paling atas)
-				inbox.PATCH("/:id/read", contactHandler.MarkContactRead) // PATCH  /api/contacts/:id/read
-				inbox.DELETE("/:id", contactHandler.DeleteContact)       // DELETE /api/contacts/:id
-			}
+			homepagePartners.GET("", partnerHandler.GetAll)          // GET    /api/homepage/partners
+			homepagePartners.POST("", partnerHandler.Create)         // POST   /api/homepage/partners
+			homepagePartners.PUT("/:id", partnerHandler.Update)      // PUT    /api/homepage/partners/:id
+			homepagePartners.DELETE("/:id", partnerHandler.Delete)   // DELETE /api/homepage/partners/:id
 		}
 
-		// ── Kartu Tentang (kartu "Pilih yang Terbaik" di halaman Tentang) ────
-		aboutCards := api.Group("/about/cards")
-		aboutCards.Use(middleware.AuthMiddleware(authSvc))
-		aboutCards.Use(middleware.AdminOrAbove())
+		// ── Homepage Reason Settings & Cards (Admin & Super Admin) ────────────
+		reasonSettings := api.Group("/homepage/reason-settings")
+		reasonSettings.Use(middleware.AuthMiddleware(authSvc))
+		reasonSettings.Use(middleware.AdminOrAbove())
 		{
-			aboutCards.GET("", aboutCardHandler.GetCards)          // GET    /api/about/cards
-			aboutCards.POST("", aboutCardHandler.CreateCard)       // POST   /api/about/cards
-			aboutCards.PUT("/:id", aboutCardHandler.UpdateCard)    // PUT    /api/about/cards/:id
-			aboutCards.DELETE("/:id", aboutCardHandler.DeleteCard) // DELETE /api/about/cards/:id
+			reasonSettings.GET("", homepageReasonHandler.GetSetting)  // GET /api/homepage/reason-settings
+			reasonSettings.PUT("", homepageReasonHandler.SaveSetting) // PUT /api/homepage/reason-settings
 		}
 
-		// ── About: Memberdayakan Bisnis (konfigurasi singleton) ─────────────
-		empowering := api.Group("/about/empowering")
-		empowering.Use(middleware.AuthMiddleware(authSvc))
-		empowering.Use(middleware.AdminOrAbove())
+		reasons := api.Group("/homepage/reasons")
+		reasons.Use(middleware.AuthMiddleware(authSvc))
+		reasons.Use(middleware.AdminOrAbove())
 		{
-			empowering.GET("", empoweringHandler.GetAboutEmpowering)       // GET    /api/about/empowering
-			empowering.POST("", empoweringHandler.CreateAboutEmpowering)   // POST   /api/about/empowering
-			empowering.PUT("", empoweringHandler.UpdateAboutEmpowering)    // PUT    /api/about/empowering
-			empowering.DELETE("", empoweringHandler.DeleteAboutEmpowering) // DELETE /api/about/empowering
+			reasons.GET("", homepageReasonHandler.GetAllReasons)          // GET    /api/homepage/reasons
+			reasons.POST("", homepageReasonHandler.CreateReason)         // POST   /api/homepage/reasons
+			reasons.GET("/:id", homepageReasonHandler.GetReasonByID)     // GET    /api/homepage/reasons/:id
+			reasons.PUT("/:id", homepageReasonHandler.UpdateReason)      // PUT    /api/homepage/reasons/:id
+			reasons.DELETE("/:id", homepageReasonHandler.DeleteReason)   // DELETE /api/homepage/reasons/:id
+		}
+
+		// ── Homepage Services Management (Kartu Layanan) (Admin & Super Admin) ─
+		servicesManagement := api.Group("/homepage/services")
+		servicesManagement.Use(middleware.AuthMiddleware(authSvc))
+		servicesManagement.Use(middleware.AdminOrAbove())
+		{
+			servicesManagement.GET("", homepageServicesDocHandler.GetDocumentAdmin) // GET /api/homepage/services
+			servicesManagement.PUT("", homepageServicesDocHandler.SaveDocument)     // PUT /api/homepage/services
+		}
+
+		// ── Homepage CTA Management (Admin & Super Admin) ─────────────────────
+		homeCTA := api.Group("/home/cta")
+		homeCTA.Use(middleware.AuthMiddleware(authSvc))
+		homeCTA.Use(middleware.AdminOrAbove())
+		{
+			homeCTA.GET("", homeCTAHandler.GetAllCTA)          // GET    /api/home/cta
+			homeCTA.POST("", homeCTAHandler.CreateCTA)        // POST   /api/home/cta
+			homeCTA.GET("/:id", homeCTAHandler.GetCTAByID)    // GET    /api/home/cta/:id
+			homeCTA.PUT("/:id", homeCTAHandler.UpdateCTA)     // PUT    /api/home/cta/:id
+			homeCTA.DELETE("/:id", homeCTAHandler.DeleteCTA)  // DELETE /api/home/cta/:id
+		}
+
+		// ── Homepage Partnership Management (Admin & Super Admin) ─────────────
+		homePartnership := api.Group("/home/partnership")
+		homePartnership.Use(middleware.AuthMiddleware(authSvc))
+		homePartnership.Use(middleware.AdminOrAbove())
+		{
+			// Settings
+			homePartnership.GET("/settings", partnershipSettingHandler.GetAll)          // GET    /api/home/partnership/settings
+			homePartnership.GET("/settings/:id", partnershipSettingHandler.GetByID)      // GET    /api/home/partnership/settings/:id
+			homePartnership.POST("/settings", partnershipSettingHandler.Create)         // POST   /api/home/partnership/settings
+			homePartnership.PUT("/settings/:id", partnershipSettingHandler.Update)      // PUT    /api/home/partnership/settings/:id
+			homePartnership.DELETE("/settings/:id", partnershipSettingHandler.Delete)   // DELETE /api/home/partnership/settings/:id
+
+			// Images
+			homePartnership.GET("/images", partnershipImageHandler.GetAll)              // GET    /api/home/partnership/images
+			homePartnership.GET("/images/:id", partnershipImageHandler.GetByID)          // GET    /api/home/partnership/images/:id
+			homePartnership.POST("/images", partnershipImageHandler.Create)             // POST   /api/home/partnership/images
+			homePartnership.PUT("/images/:id", partnershipImageHandler.Update)          // PUT    /api/home/partnership/images/:id
+			homePartnership.DELETE("/images/:id", partnershipImageHandler.Delete)       // DELETE /api/home/partnership/images/:id
+
+			// Services
+			homePartnership.GET("/services", partnershipServiceHandler.GetAll)          // GET    /api/home/partnership/services
+			homePartnership.GET("/services/:id", partnershipServiceHandler.GetByID)      // GET    /api/home/partnership/services/:id
+			homePartnership.POST("/services", partnershipServiceHandler.Create)         // POST   /api/home/partnership/services
+			homePartnership.PUT("/services/:id", partnershipServiceHandler.Update)      // PUT    /api/home/partnership/services/:id
+			homePartnership.DELETE("/services/:id", partnershipServiceHandler.Delete)   // DELETE /api/home/partnership/services/:id
 		}
 
 		// ── Testimonial Management (Admin & Super Admin) ──────────────────────
@@ -303,6 +426,71 @@ func Setup(
 			about.GET("/statistics/:id", aboutStatisticHandler.GetStatisticByID)    // GET    /api/about/statistics/:id
 			about.PUT("/statistics/:id", aboutStatisticHandler.UpdateStatistic)     // PUT    /api/about/statistics/:id
 			about.DELETE("/statistics/:id", aboutStatisticHandler.DeleteStatistic)  // DELETE /api/about/statistics/:id
+
+			// Memberdayakan Bisnis — Pengaturan Bagian (Admin & Super Admin)
+			about.GET("/empowering", aboutEmpoweringHandler.Get)       // GET    /api/about/empowering
+			about.POST("/empowering", aboutEmpoweringHandler.Create)   // POST   /api/about/empowering
+			about.PUT("/empowering", aboutEmpoweringHandler.Update)    // PUT    /api/about/empowering
+			about.DELETE("/empowering", aboutEmpoweringHandler.Delete) // DELETE /api/about/empowering
+
+			// Memberdayakan Bisnis — Kelola Kartu (Admin & Super Admin)
+			about.GET("/cards", aboutCardHandler.GetAll)          // GET    /api/about/cards
+			about.POST("/cards", aboutCardHandler.Create)         // POST   /api/about/cards
+			about.PUT("/cards/:id", aboutCardHandler.Update)      // PUT    /api/about/cards/:id
+			about.DELETE("/cards/:id", aboutCardHandler.Delete)   // DELETE /api/about/cards/:id
+
+			// Hero/Perkenalan Tentang Kami (About Intro & Visi Misi)
+			aboutIntro := about.Group("/intro")
+			{
+				// Document Upsert (Admin UI Intro & Visi Misi)
+				aboutIntro.GET("", aboutIntroDocHandler.GetDocumentAdmin) // GET /api/about/intro
+				aboutIntro.PUT("", aboutIntroDocHandler.SaveDocument)     // PUT /api/about/intro
+
+				// Settings
+				aboutIntro.GET("/settings", aboutIntroSettingHandler.GetAll)          // GET    /api/about/intro/settings
+				aboutIntro.GET("/settings/:id", aboutIntroSettingHandler.GetByID)      // GET    /api/about/intro/settings/:id
+				aboutIntro.POST("/settings", aboutIntroSettingHandler.Create)         // POST   /api/about/intro/settings
+				aboutIntro.PUT("/settings/:id", aboutIntroSettingHandler.Update)      // PUT    /api/about/intro/settings/:id
+				aboutIntro.DELETE("/settings/:id", aboutIntroSettingHandler.Delete)   // DELETE /api/about/intro/settings/:id
+
+				// Metrics
+				aboutIntro.GET("/metrics", aboutIntroMetricHandler.GetAll)                                // GET    /api/about/intro/metrics
+				aboutIntro.GET("/metrics/:id", aboutIntroMetricHandler.GetByID)                            // GET    /api/about/intro/metrics/:id
+				aboutIntro.GET("/metrics/setting/:setting_id", aboutIntroMetricHandler.GetBySettingID)    // GET    /api/about/intro/metrics/setting/:setting_id
+				aboutIntro.GET("/metrics/setting/:setting_id/active", aboutIntroMetricHandler.GetActiveBySettingID) // GET /api/about/intro/metrics/setting/:setting_id/active
+				aboutIntro.POST("/metrics", aboutIntroMetricHandler.Create)                               // POST   /api/about/intro/metrics
+				aboutIntro.PUT("/metrics/:id", aboutIntroMetricHandler.Update)                            // PUT    /api/about/intro/metrics/:id
+				aboutIntro.DELETE("/metrics/:id", aboutIntroMetricHandler.Delete)                         // DELETE /api/about/intro/metrics/:id
+
+				// Points
+				aboutIntro.GET("/points", aboutIntroPointHandler.GetAll)                                      // GET    /api/about/intro/points
+				aboutIntro.GET("/points/:id", aboutIntroPointHandler.GetByID)                                  // GET    /api/about/intro/points/:id
+				aboutIntro.GET("/points/setting/:setting_id", aboutIntroPointHandler.GetBySettingID)          // GET    /api/about/intro/points/setting/:setting_id
+				aboutIntro.GET("/points/setting/:setting_id/:section_type", aboutIntroPointHandler.GetBySettingIDAndType) // GET /api/about/intro/points/setting/:setting_id/:section_type
+				aboutIntro.GET("/points/setting/:setting_id/active", aboutIntroPointHandler.GetActiveBySettingID)       // GET /api/about/intro/points/setting/:setting_id/active
+				aboutIntro.POST("/points", aboutIntroPointHandler.Create)                                     // POST   /api/about/intro/points
+				aboutIntro.PUT("/points/:id", aboutIntroPointHandler.Update)                                  // PUT    /api/about/intro/points/:id
+				aboutIntro.DELETE("/points/:id", aboutIntroPointHandler.Delete)                               // DELETE /api/about/intro/points/:id
+			}
+		}
+
+		// ── Contact Messages Management (Admin & Super Admin) ────────────────
+		contacts := api.Group("/contacts")
+		{
+			// Public submit juga bisa via POST /api/contacts (sesuai kontrak frontend src/api/contacts.js)
+			contacts.POST("", contactMessageHandler.SubmitContact)
+
+			// Admin endpoints
+			contactsAdmin := contacts.Group("")
+			contactsAdmin.Use(middleware.AuthMiddleware(authSvc))
+			contactsAdmin.Use(middleware.AdminOrAbove())
+			{
+				contactsAdmin.GET("", contactMessageHandler.GetAllContacts)
+				contactsAdmin.GET("/:id", contactMessageHandler.GetContactByID)
+				contactsAdmin.PATCH("/:id/read", contactMessageHandler.MarkRead)
+				contactsAdmin.PATCH("/:id/unread", contactMessageHandler.MarkUnread)
+				contactsAdmin.DELETE("/:id", contactMessageHandler.DeleteContact)
+			}
 		}
 
 		// ── Page Hero Banners Management (Admin & Super Admin) ────────────────
@@ -339,27 +527,36 @@ func Setup(
 			// Homepage Banners & Heroes (alias)
 			public.GET("/homepage/banners", bannerHandler.GetPublicBanners) // GET /api/public/homepage/banners
 			public.GET("/homepage/heroes", bannerHandler.GetPublicBanners)  // GET /api/public/homepage/heroes (alias)
+			public.GET("/homepage/partners", partnerHandler.GetPublicActive) // GET /api/public/homepage/partners
+			public.GET("/homepage/reasons", homepageReasonHandler.GetPublicReasons) // GET /api/public/homepage/reasons
+			public.GET("/homepage/services", homepageServicesDocHandler.GetDocumentPublic) // GET /api/public/homepage/services
+			public.GET("/home/cta", homeCTAHandler.GetPublicCTA) // GET /api/public/home/cta
 
-			// About: Memberdayakan Bisnis
-			public.GET("/about/empowering", empoweringHandler.GetPublicAboutEmpowering) // GET /api/public/about/empowering
-
-			// Kartu Tentang
-			public.GET("/about/cards", aboutCardHandler.GetPublicCards) // GET /api/public/about/cards
+			// Homepage Partnership
+			public.GET("/home/partnership/settings", partnershipSettingHandler.GetActivePublic) // GET /api/public/home/partnership/settings
+			public.GET("/home/partnership/images", partnershipImageHandler.GetActivePublic)     // GET /api/public/home/partnership/images
+			public.GET("/home/partnership/services", partnershipServiceHandler.GetActivePublic) // GET /api/public/home/partnership/services
 
 			// About Us
 			public.GET("/about", aboutHandler.GetPublicAboutSetting)       // GET /api/public/about
+			public.GET("/about/intro", aboutIntroDocHandler.GetDocumentPublic) // GET /api/public/about/intro
 			public.GET("/about/team", aboutHandler.GetPublicTeamMembers)   // GET /api/public/about/team
 			public.GET("/about/video", aboutVideoHandler.GetPublicVideo)   // GET /api/public/about/video
 			public.GET("/about/faqs", aboutFAQHandler.GetPublicFAQs)       // GET /api/public/about/faqs
 			public.GET("/about/video-setting", aboutVideoSettingHandler.GetPublicSetting)       // GET /api/public/about/video-setting
 			public.GET("/about/video-highlights", aboutVideoHighlightHandler.GetPublicHighlights) // GET /api/public/about/video-highlights
 			public.GET("/about/statistics", aboutStatisticHandler.GetPublicStatistics) // GET /api/public/about/statistics
+			public.GET("/about/empowering", aboutEmpoweringHandler.Get) // GET /api/public/about/empowering
+			public.GET("/about/cards", aboutCardHandler.GetAll) // GET /api/public/about/cards
 
 			// Page Hero Banners (about, event, news, contact)
 			public.GET("/page-banners/:page_type", pageBannerHandler.GetPublicBanner) // GET /api/public/page-banners/:page_type
 
 			// Testimonials
 			public.GET("/testimonials", testimonialHandler.GetPublicTestimonials) // GET /api/public/testimonials
+
+			// Contacts (Public)
+			public.POST("/contacts", contactMessageHandler.SubmitContact) // POST /api/public/contacts
 
 			// Popular Content
 			public.GET("/popular/news", publicArticleHandler.GetPopularNews)         // GET /api/public/popular/news

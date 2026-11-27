@@ -72,11 +72,11 @@ func newAboutCardTestRouter(store *stubAboutCardStore) *gin.Engine {
 	router := gin.New()
 	handler := NewAboutCardHandler(service.NewAboutCardService(store))
 
-	router.GET("/api/about/cards", handler.GetCards)
-	router.GET("/api/public/about/cards", handler.GetPublicCards)
-	router.POST("/api/about/cards", handler.CreateCard)
-	router.PUT("/api/about/cards/:id", handler.UpdateCard)
-	router.DELETE("/api/about/cards/:id", handler.DeleteCard)
+	router.GET("/api/about/cards", handler.GetAll)
+	router.GET("/api/public/about/cards", handler.GetAll)
+	router.POST("/api/about/cards", handler.Create)
+	router.PUT("/api/about/cards/:id", handler.Update)
+	router.DELETE("/api/about/cards/:id", handler.Delete)
 	return router
 }
 

@@ -26,8 +26,10 @@ func main() {
 	}
 
 	userRepo := repository.NewUserRepository(database.DB)
+	companyRepo := repository.NewCompanyRepository(database.DB)
 	authSvc := service.NewAuthService(userRepo, roleRepo)
 	userSvc := service.NewUserService(userRepo, roleRepo)
+	companySvc := service.NewCompanyService(companyRepo)
 	roleSvc := service.NewRoleService(roleRepo)
 
 	categoryRepo := repository.NewCategoryRepository(database.DB)
@@ -44,15 +46,6 @@ func main() {
 
 	homepageBannerRepo := repository.NewHomepageBannerRepository(database.DB)
 	homepageBannerSvc := service.NewHomepageBannerService(homepageBannerRepo)
-
-	contactRepo := repository.NewContactRepository(database.DB)
-	contactSvc := service.NewContactService(contactRepo)
-
-	empoweringRepo := repository.NewAboutEmpoweringRepository(database.DB)
-	empoweringSvc := service.NewAboutEmpoweringService(empoweringRepo)
-
-	aboutCardRepo := repository.NewAboutCardRepository(database.DB)
-	aboutCardSvc := service.NewAboutCardService(aboutCardRepo)
 
 	testimonialRepo := repository.NewTestimonialRepository(database.DB)
 	testimonialSvc := service.NewTestimonialService(testimonialRepo)
@@ -81,6 +74,65 @@ func main() {
 	pageBannerRepo := repository.NewPageBannerRepository(database.DB)
 	pageBannerSvc := service.NewPageBannerService(pageBannerRepo)
 
+	homepageReasonRepo := repository.NewHomepageReasonRepository(database.DB)
+	homepageReasonSvc := service.NewHomepageReasonService(homepageReasonRepo)
+
+	homeCTARepo := repository.NewHomeCTARepository(database.DB)
+	homeCTASvc := service.NewHomeCTAService(homeCTARepo)
+
+	partnershipSettingRepo := repository.NewPartnershipSettingRepository(database.DB)
+	partnershipSettingSvc := service.NewPartnershipSettingService(partnershipSettingRepo)
+
+	partnershipImageRepo := repository.NewPartnershipImageRepository(database.DB)
+	partnershipImageSvc := service.NewPartnershipImageService(partnershipImageRepo)
+
+	partnershipServiceRepo := repository.NewPartnershipServiceRepository(database.DB)
+	partnershipServiceSvc := service.NewPartnershipServiceService(partnershipServiceRepo)
+
+	aboutIntroSettingRepo := repository.NewAboutIntroSettingRepository(database.DB)
+	aboutIntroSettingSvc := service.NewAboutIntroSettingService(aboutIntroSettingRepo)
+
+	aboutIntroMetricRepo := repository.NewAboutIntroMetricRepository(database.DB)
+	aboutIntroMetricSvc := service.NewAboutIntroMetricService(aboutIntroMetricRepo, aboutIntroSettingRepo)
+
+	aboutIntroPointRepo := repository.NewAboutIntroPointRepository(database.DB)
+	aboutIntroPointSvc := service.NewAboutIntroPointService(aboutIntroPointRepo, aboutIntroSettingRepo)
+
+	homepageServicesDocSvc := service.NewHomepageServicesUpsertService(
+		database.DB,
+		partnershipSettingRepo,
+		partnershipImageRepo,
+		partnershipServiceRepo,
+	)
+
+	aboutIntroDocSvc := service.NewAboutIntroUpsertService(
+		database.DB,
+		aboutIntroSettingRepo,
+		aboutIntroMetricRepo,
+		aboutIntroPointRepo,
+	)
+
+	partnerRepo := repository.NewPartnerRepository(database.DB)
+	partnerSvc := service.NewPartnerService(partnerRepo)
+
+	aboutEmpoweringRepo := repository.NewAboutEmpoweringRepository(database.DB)
+	aboutEmpoweringSvc := service.NewAboutEmpoweringService(aboutEmpoweringRepo)
+
+	aboutCardRepo := repository.NewAboutCardRepository(database.DB)
+	aboutCardSvc := service.NewAboutCardService(aboutCardRepo)
+
+	contactRepo := repository.NewContactMessageRepository(database.DB)
+	contactSvc := service.NewContactMessageService(contactRepo)
+
+	notificationRepo := repository.NewNotificationRepository(database.DB)
+	notificationSvc := service.NewNotificationService(notificationRepo, userRepo)
+
+	companyCollabRepo := repository.NewCompanyCollaborationRepository(database.DB)
+	companyCollabSvc := service.NewCompanyCollaborationService(companyCollabRepo, notificationSvc, userRepo)
+
+	companyProjectRepo := repository.NewCompanyProjectRepository(database.DB)
+	companyProjectSvc := service.NewCompanyProjectService(companyProjectRepo, notificationSvc, userRepo)
+
 	// 4. Setup Gin
 	if config.App.AppEnv == "production" {
 		gin.SetMode(gin.ReleaseMode)
@@ -92,14 +144,12 @@ func main() {
 		r,
 		authSvc,
 		userSvc,
+		companySvc,
 		roleSvc,
 		categorySvc,
 		tagSvc,
 		articleSvc,
 		homepageBannerSvc,
-		contactSvc,
-		empoweringSvc,
-		aboutCardSvc,
 		testimonialSvc,
 		aboutSettingSvc,
 		teamMemberSvc,
@@ -109,6 +159,23 @@ func main() {
 		aboutVideoHighlightSvc,
 		aboutStatisticSvc,
 		pageBannerSvc,
+		homepageReasonSvc,
+		homeCTASvc,
+		partnershipSettingSvc,
+		partnershipImageSvc,
+		partnershipServiceSvc,
+		aboutIntroSettingSvc,
+		aboutIntroMetricSvc,
+		aboutIntroPointSvc,
+		homepageServicesDocSvc,
+		aboutIntroDocSvc,
+		partnerSvc,
+		aboutEmpoweringSvc,
+		aboutCardSvc,
+		contactSvc,
+		companyCollabSvc,
+		companyProjectSvc,
+		notificationSvc,
 	)
 
 	// 6. Jalankan server

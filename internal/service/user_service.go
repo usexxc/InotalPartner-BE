@@ -18,14 +18,21 @@ type CreateUserRequest struct {
     Email    string `json:"email"     binding:"required,email"`
     Password string `json:"password"  binding:"required,min=8"`
     Company  string `json:"company"   binding:"omitempty,max=200"`
-    Role     string `json:"role"      binding:"required,oneof=super_admin admin operator guest"`
+    Role     string `json:"role"      binding:"required,oneof=super_admin admin operator company guest"`
 }
 
 type UpdateUserRequest struct {
-    FullName string `json:"full_name" binding:"omitempty,min=2,max=150"`
-    Email    string `json:"email"     binding:"omitempty,email"`
-    Company  string `json:"company"   binding:"omitempty,max=200"`
-    Role     string `json:"role"      binding:"omitempty,oneof=super_admin admin operator guest"`
+    FullName    string `json:"full_name" binding:"omitempty,min=2,max=150"`
+    Email       string `json:"email"     binding:"omitempty,email"`
+    Company     string `json:"company"   binding:"omitempty,max=200"`
+    PhoneNumber string `json:"phone_number" binding:"omitempty,max=50"`
+    Role        string `json:"role"      binding:"omitempty,oneof=super_admin admin operator company guest"`
+}
+
+type UpdateMyProfileRequest struct {
+    FullName    string `json:"full_name"    binding:"omitempty,min=2,max=150"`
+    PhoneNumber string `json:"phone_number" binding:"omitempty,max=50"`
+    AvatarURL   string `json:"avatar_url"   binding:"omitempty"`
 }
 
 type ChangePasswordRequest struct {
@@ -208,6 +215,9 @@ func (s *UserService) UpdateUser(id uint, req UpdateUserRequest, requestorRole s
     if req.Company != "" {
         user.Company = req.Company
     }
+    if req.PhoneNumber != "" {
+        user.PhoneNumber = req.PhoneNumber
+    }
     if req.Role != "" {
         role, err := s.roleRepo.FindByName(req.Role)
         if err != nil {
@@ -306,4 +316,28 @@ func (s *UserService) AdminResetPassword(targetID uint, req AdminChangePasswordR
     }
 
     return s.userRepo.UpdatePassword(targetID, string(hash))
+}
+
+// UpdateMyProfile memperbarui profil pengguna sendiri (hanya full_name, phone_number, avatar_url)
+func (s *UserService) UpdateMyProfile(userID uint, req UpdateMyProfileRequest) (*PublicUser, error) {
+    user, err := s.userRepo.FindByID(userID)
+    if err != nil {
+        return nil, fmt.Errorf("database error: %w", err)
+    }
+    if user == nil {
+        return nil, errors.New("user tidak ditemukan")
+    }
+
+    if req.FullName != "" {
+        user.FullName = strings.TrimSpace(req.FullName)
+    }
+    user.PhoneNumber = strings.TrimSpace(req.PhoneNumber)
+    user.AvatarURL = strings.TrimSpace(req.AvatarURL)
+
+    if err := s.userRepo.Update(user); err != nil {
+        return nil, fmt.Errorf("failed to update profile: %w", err)
+    }
+
+    result := toPublicUser(user)
+    return &result, nil
 }

@@ -20,7 +20,7 @@ func NewAboutCardHandler(cardSvc *service.AboutCardService) *AboutCardHandler {
 }
 
 // GetCards — GET /api/about/cards (admin/super_admin)
-func (h *AboutCardHandler) GetCards(c *gin.Context) {
+func (h *AboutCardHandler) GetAll(c *gin.Context) {
 	cards, err := h.cardSvc.ListCards()
 	if err != nil {
 		h.writeError(c, err)
@@ -34,13 +34,8 @@ func (h *AboutCardHandler) GetCards(c *gin.Context) {
 	})
 }
 
-// GetPublicCards — GET /api/public/about/cards (tanpa login)
-func (h *AboutCardHandler) GetPublicCards(c *gin.Context) {
-	h.GetCards(c)
-}
-
 // CreateCard — POST /api/about/cards (admin/super_admin)
-func (h *AboutCardHandler) CreateCard(c *gin.Context) {
+func (h *AboutCardHandler) Create(c *gin.Context) {
 	var req service.AboutCardRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
@@ -65,7 +60,7 @@ func (h *AboutCardHandler) CreateCard(c *gin.Context) {
 }
 
 // UpdateCard — PUT /api/about/cards/:id (admin/super_admin)
-func (h *AboutCardHandler) UpdateCard(c *gin.Context) {
+func (h *AboutCardHandler) Update(c *gin.Context) {
 	id, ok := parseAboutCardID(c)
 	if !ok {
 		return
@@ -94,7 +89,7 @@ func (h *AboutCardHandler) UpdateCard(c *gin.Context) {
 }
 
 // DeleteCard — DELETE /api/about/cards/:id (admin/super_admin)
-func (h *AboutCardHandler) DeleteCard(c *gin.Context) {
+func (h *AboutCardHandler) Delete(c *gin.Context) {
 	id, ok := parseAboutCardID(c)
 	if !ok {
 		return

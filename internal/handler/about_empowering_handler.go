@@ -19,26 +19,7 @@ func NewAboutEmpoweringHandler(empoweringSvc *service.AboutEmpoweringService) *A
 
 // GetAboutEmpowering — GET /api/about/empowering (admin & super_admin)
 // data:null berarti konfigurasi belum pernah dibuat.
-func (h *AboutEmpoweringHandler) GetAboutEmpowering(c *gin.Context) {
-	record, err := h.empoweringSvc.GetAboutEmpowering()
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"success": false,
-			"message": "Gagal mengambil pengaturan Memberdayakan Bisnis",
-		})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "Berhasil mengambil pengaturan Memberdayakan Bisnis",
-		"data":    record,
-	})
-}
-
-// GetPublicAboutEmpowering — GET /api/public/about/empowering (publik)
-// data:null dipakai frontend untuk kembali ke teks bawaan.
-func (h *AboutEmpoweringHandler) GetPublicAboutEmpowering(c *gin.Context) {
+func (h *AboutEmpoweringHandler) Get(c *gin.Context) {
 	record, err := h.empoweringSvc.GetAboutEmpowering()
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
@@ -57,7 +38,7 @@ func (h *AboutEmpoweringHandler) GetPublicAboutEmpowering(c *gin.Context) {
 
 // CreateAboutEmpowering — POST /api/about/empowering (admin & super_admin)
 // Konfigurasi bersifat singleton: pembuatan kedua ditolak 409.
-func (h *AboutEmpoweringHandler) CreateAboutEmpowering(c *gin.Context) {
+func (h *AboutEmpoweringHandler) Create(c *gin.Context) {
 	var req service.SaveAboutEmpoweringRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
@@ -82,7 +63,7 @@ func (h *AboutEmpoweringHandler) CreateAboutEmpowering(c *gin.Context) {
 
 // UpdateAboutEmpowering — PUT /api/about/empowering (admin & super_admin)
 // Mereplace tiga field sekaligus; 404 kalau konfigurasi belum pernah dibuat.
-func (h *AboutEmpoweringHandler) UpdateAboutEmpowering(c *gin.Context) {
+func (h *AboutEmpoweringHandler) Update(c *gin.Context) {
 	var req service.SaveAboutEmpoweringRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
@@ -107,7 +88,7 @@ func (h *AboutEmpoweringHandler) UpdateAboutEmpowering(c *gin.Context) {
 
 // DeleteAboutEmpowering — DELETE /api/about/empowering (admin & super_admin)
 // 204 tanpa body; GET sesudahnya mengembalikan data:null. Kartu tidak ikut terhapus.
-func (h *AboutEmpoweringHandler) DeleteAboutEmpowering(c *gin.Context) {
+func (h *AboutEmpoweringHandler) Delete(c *gin.Context) {
 	if err := h.empoweringSvc.DeleteAboutEmpowering(); err != nil {
 		h.writeAboutEmpoweringError(c, err)
 		return
