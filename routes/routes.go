@@ -158,7 +158,7 @@ func Setup(
 		companies.Use(middleware.AuthMiddleware(authSvc))
 		{
 			// Dashboard admin memakai daftar perusahaan nyata (kartu Collaborating Companies).
-			companies.GET("", middleware.RequireRole("admin", "super_admin"), companyProfileHandler.ListCompanies)
+			companies.GET("", middleware.RequireRole("operator", "admin", "super_admin"), companyProfileHandler.ListCompanies)
 			companies.GET("/me", middleware.RequireRole("company", "guest"), companyProfileHandler.GetMyCompany)
 			companies.PUT("/me", middleware.RequireRole("company", "guest"), companyProfileHandler.UpsertMyCompany)
 		}
